@@ -1,0 +1,36 @@
+# Python caches & environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment variables & secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Runtime user data, contacts, SQLite databases & local config
+data/*.db
+data/*.db-*
+data/config.json
+data/uploads/*
+!data/uploads/.gitkeep
+benchmark_results.json
+results.json
+
+# Frontend & IDE artifacts
+node_modules/
+dist/
+build/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

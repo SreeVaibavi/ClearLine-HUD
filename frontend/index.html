@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClearLine HUD</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<!-- Hidden real webcam video element for smooth zero-flicker browser capture -->
+<video id="camVideo" autoplay playsinline muted class="sr-video"></video>
+<video id="drvVideo" autoplay playsinline muted class="sr-video"></video>
+
+<header class="top">
+  <div class="brand">
+    <span class="mark"></span>
+    <div>
+      <h1>CLEARLINE <b>HUD</b></h1>
+      <p>SEE THE RISK. HEAR THE WARNING. DRIVE SAFER.</p>
+    </div>
+  </div>
+
+  <nav class="nav" role="navigation" aria-label="Main navigation">
+    <button class="nav-btn active" data-page="live">LIVE MONITORING</button>
+    <button class="nav-btn" data-page="memory">ROAD MEMORY</button>
+    <button class="nav-btn" data-page="emergency">EMERGENCY</button>
+    <button class="nav-btn" data-page="demo">VOICE &amp; DEMO</button>
+    <button class="nav-btn" data-page="settings">SETTINGS</button>
+  </nav>
+
+  <div class="top-actions">
+    <button id="voiceBtn" class="btn ghost sm-btn">VOICE OFF</button>
+    <button id="sosBtn" class="sos-btn" aria-label="Manual Emergency SOS">I HAVE HAD AN ACCIDENT &mdash; SOS</button>
+  </div>
+</header>
+
+<div class="statusbar" id="statusBar"></div>
+
+<!-- ==================== PAGE 1: LIVE MONITORING ==================== -->
+<main class="page active" id="page-live">
+  <div class="live-grid">
+    <!-- DOMINANT CENTER ROAD VIEW -->
+    <section class="cam-col">
+      <div id="stage" class="stage sev-NORMAL">
+        <canvas id="mainCanvas" width="640" height="480"></canvas>
+        <div class="hud-top-left">
+          <span class="sev-pill" id="sevBadge">NORMAL</span>
+          <span class="src-pill" id="srcPill">CAMERA STARTING...</span>
+        </div>
+        <div class="hud-top-right" id="aiPill">AI: LOADING...</div>
+        <div class="hud-bottom">
+          <div class="hud-warning" id="mainBanner">All clear &mdash; monitoring road ahead</div>
+          <div class="hud-note">AR-inspired screen overlay (not windshield projection) &middot; Monocular estimates are uncalibrated</div>
+        </div>
+        <div id="camNotice" class="cam-notice hidden">
+          <div class="cam-notice-title" id="camNoticeTitle">Camera unavailable</div>
+          <div class="cam-notice-msg" id="camNoticeMsg"></div>
+          <div class="cam-notice-actions">
+            <button class="btn accent" id="retryCamBtn">TRY WEBCAM AGAIN</button>
+            <button class="btn" id="useSampleBtn">PLAY RECORDED SAMPLE</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Simple Camera Controls -->
+      <div class="cam-bar">
+        <div class="cam-controls">
+          <button class="btn accent" id="startCamBtn">START CAMERA</button>
+          <button class="btn" id="stopCamBtn">STOP CAMERA</button>
+          <button class="btn" id="restartCamBtn">RESTART CAMERA</button>
+        </div>
+        <div class="dir-strip" id="dirStrip"></div>
+      </div>
+    </section>
+
+    <!-- CLEAN RIGHT SUMMARY (NO CLUTTER) -->
+    <aside class="side-col">
+      <div class="card safety-card" id="safetyCard">
+        <div class="card-kicker">CURRENT SAFETY STATUS</div>
+        <div class="safety-state" id="safetyState">NORMAL</div>
+        <div class="safety-desc" id="safetyDesc">No immediate collision risks detected.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">ACTIVE WARNINGS <span class="mini-badge" id="riskStageBadge">MONITORING</span></div>
+        <ul id="eventsList" class="clean-list"></ul>
+      </div>
+
+      <div class="card">
+        <div class="card-title">ENVIRONMENT &amp; VISIBILITY <span class="mini-badge" id="wxBadge">-</span></div>
+        <div class="vis-bar"><div id="visFill" style="width:100%"></div></div>
+        <div class="two-col" id="wxSummary"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">DRIVER ATTENTION <span class="mini-badge" id="drvBadge">OFF</span></div>
+        <div class="small muted" id="drvSummary">Optional driver camera is off. Enable explicitly in Settings if you want local distraction indicators.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">VOICE &amp; LOCATION</div>
+        <div class="two-col">
+          <span>Voice alerts</span><strong id="quickVoiceStatus">Click VOICE OFF</strong>
+          <span>Language</span><strong id="quickLang">English</strong>
+          <span>Location</span><strong id="quickGps">-</strong>
+        </div>
+        <div class="row-gap" style="margin-top:8px">
+          <button class="btn sm-btn" id="quickGpsBtn">USE DEVICE GPS</button>
+          <button class="btn sm-btn" id="quickSampleBtn">LOAD SAMPLE CLIP</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<!-- ==================== PAGE 2: ROAD MEMORY ==================== -->
+<main class="page" id="page-memory">
+  <div class="two-pane">
+    <section class="card">
+      <div class="card-title">ROAD HAZARD MAP <span class="mini-badge" id="mapBadge">-</span></div>
+      <canvas id="mapCanvas" width="600" height="360"></canvas>
+      <div class="legend">
+        <span><i style="background:#ff8a1f"></i>Pothole</span>
+        <span><i style="background:#f5c518"></i>Speed breaker</span>
+        <span><i style="background:#ff3b30"></i>Damaged / Debris</span>
+        <span><i style="background:#38bdf8"></i>Waterlogging</span>
+        <span class="muted">Double ring = Verified by multiple vehicles</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">RECORDED HAZARDS <span class="mini-badge" id="memCount">0</span></div>
+      <div class="row-gap" style="margin-bottom:10px">
+        <button class="btn sm-btn accent-outline" id="mvSimBtn">SIMULATE MULTI-VEHICLE VERIFICATION</button>
+        <button class="btn sm-btn" id="pruneBtn">PRUNE STALE</button>
+        <button class="btn sm-btn danger-outline" id="clearHzBtn">CLEAR</button>
+      </div>
+      <div id="memMsg" class="small muted" style="margin-bottom:8px"></div>
+      <div id="hzList" class="mem-list"></div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:14px">
+    <div class="card-title">V2X VEHICLE NETWORK <span class="mini-badge sim">SIMULATED PROTOTYPE</span></div>
+    <div class="row-gap" style="margin-bottom:8px;align-items:center">
+      <span class="small muted" style="flex:1">C-V2X / ITS-G5 message validation prototype (HMAC-SHA256 verified, duplicate &amp; timestamp checks). Real V2X radio hardware is planned.</span>
+      <button class="btn sm-btn" id="v2xSimBtn">SEND SIMULATED V2X ALERT</button>
+    </div>
+    <ul id="v2xList" class="clean-list"></ul>
+  </section>
+</main>
+
+<!-- ==================== PAGE 3: EMERGENCY ==================== -->
+<main class="page" id="page-emergency">
+  <div class="card em-hero">
+    <div>
+      <div class="card-kicker" style="color:#ff9b95">MANUAL &amp; AUTOMATIC EMERGENCY RESPONSE</div>
+      <h2>Two independent ways to get help</h2>
+      <p class="small muted">High-confidence severe impacts trigger Emergency Mode <b>automatically</b> without waiting for you. You can also press the SOS button anytime from any screen. Prototype runs in <b>TEST MODE</b> and never calls real 112.</p>
+    </div>
+    <button class="sos-btn big-sos" id="sosBtnPage">I HAVE HAD AN ACCIDENT &mdash; SOS</button>
+  </div>
+
+  <div class="two-pane" style="margin-top:14px">
+    <section class="card">
+      <div class="card-title">EMERGENCY CONTACTS</div>
+      <div class="form-grid">
+        <input id="cName" placeholder="Full name">
+        <input id="cPhone" placeholder="Phone number (+91...)">
+        <input id="cRel" placeholder="Relation (e.g. Parent)">
+        <select id="cRole"><option value="primary">Primary contact</option><option value="secondary">Secondary contact</option></select>
+        <input id="cVehReg" placeholder="Vehicle reg. no. (optional)">
+        <input id="cVehModel" placeholder="Vehicle model (optional)">
+      </div>
+      <button class="btn accent sm-btn" id="addContactBtn" style="margin-top:8px">SAVE CONTACT</button>
+      <div id="contactMsg" class="small muted" style="margin-top:6px"></div>
+      <ul id="contactList" class="clean-list" style="margin-top:10px"></ul>
+    </section>
+
+    <section class="card">
+      <div class="card-title">TEST AUTOMATIC CRASH DETECTION <span class="mini-badge sim">SIMULATED IMU</span></div>
+      <p class="small muted" style="margin-bottom:10px">Laptops have no automotive crash IMU. Use these tests to verify severe impact detection, false-alarm rejection, and Emergency Mode.</p>
+      <div class="btn-grid">
+        <button class="btn danger-outline" data-crash="rear_impact">Severe Rear Collision</button>
+        <button class="btn danger-outline" data-crash="frontal_impact">Severe Frontal Impact</button>
+        <button class="btn danger-outline" data-crash="side_impact">Severe Side Impact</button>
+        <button class="btn danger-outline" data-crash="rollover">Vehicle Rollover</button>
+        <button class="btn" data-crash="uncertain_jolt">Uncertain Jolt (10s verify)</button>
+        <button class="btn accent-outline" data-crash="pothole_bump">Road Bump (False-Alarm Test)</button>
+      </div>
+      <div id="crashNote" class="small muted" style="margin-top:10px"></div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:14px">
+    <div class="card-title">INCIDENT HISTORY &amp; NOTIFICATION STATUS
+      <button class="btn sm-btn" id="retryNotifBtn">RETRY QUEUED</button>
+    </div>
+    <ul id="incList" class="clean-list"></ul>
+  </section>
+</main>
+
+<!-- ==================== PAGE 4: VOICE & DEMO ==================== -->
+<main class="page" id="page-demo">
+  <div class="two-pane">
+    <section class="card">
+      <div class="card-title">TEN-LANGUAGE VOICE ALERTS</div>
+      <label class="field">Selected Language
+        <select id="langSel"></select>
+      </label>
+      <div id="voiceAvailMsg" class="small" style="margin:6px 0 10px"></div>
+      <label class="field">Volume <input type="range" id="vol" min="0" max="1" step="0.05" value="1"></label>
+      <label class="field">Speech Speed <input type="range" id="rate" min="0.7" max="1.4" step="0.05" value="1.05"></label>
+      <label class="chk"><input type="checkbox" id="mute"> Mute voice (visual alerts stay active)</label>
+      <div class="row-gap" style="margin-top:10px">
+        <button class="btn accent" id="testVoiceBtn">TEST SELECTED LANGUAGE</button>
+      </div>
+      <div id="audioMsg" class="small muted" style="margin-top:6px"></div>
+
+      <div class="card-title" style="margin-top:16px">RECENT ALERT LOG</div>
+      <ul id="logList" class="clean-list"></ul>
+    </section>
+
+    <section class="card">
+      <div class="card-title">REALISTIC DEMO SCENARIOS <span class="mini-badge sim">CLEARLY LABELLED</span></div>
+      <p class="small muted" style="margin-bottom:10px">Use your live laptop webcam for real-time detection, or trigger individual scenarios below to demonstrate risk warnings, voice alerts, and emergency workflows.</p>
+      <div id="scenarioList" class="scen-grid"></div>
+      <div id="scenMsg" class="small" style="margin-top:10px;color:#3ddc84"></div>
+    </section>
+  </div>
+</main>
+
+<!-- ==================== PAGE 5: SETTINGS ==================== -->
+<main class="page" id="page-settings">
+  <div class="two-pane">
+    <section class="card">
+      <div class="card-title">CAMERA &amp; VIDEO SOURCES</div>
+      <p class="small muted" style="margin-bottom:10px">Your laptop webcam is automatically used as the <b>FRONT</b> camera. Attach recorded dashcam clips or IP cameras for other directions honestly.</p>
+      <div class="form-grid">
+        <select id="srcView">
+          <option value="front">Front camera</option>
+          <option value="rear">Rear camera</option>
+          <option value="left">Left blind spot</option>
+          <option value="right">Right blind spot</option>
+        </select>
+        <select id="srcType">
+          <option value="browser">Laptop Webcam (Browser Auto)</option>
+          <option value="sample">Recorded Sample Clip</option>
+          <option value="file">Upload Dashcam Video</option>
+          <option value="webcam">Backend Camera Index (0, 1...)</option>
+          <option value="url">Phone / IP Stream URL</option>
+          <option value="stop">Disconnect View</option>
+        </select>
+      </div>
+      <div class="row-gap" style="margin-top:8px">
+        <input id="srcVal" placeholder="Select option above" hidden>
+        <input id="srcFile" type="file" accept="video/*" hidden>
+        <button class="btn accent" id="srcGo">APPLY SOURCE</button>
+      </div>
+      <div id="srcMsg" class="small muted" style="margin-top:6px"></div>
+
+      <div class="card-title" style="margin-top:18px">OPTIONAL DRIVER ATTENTION CAMERA</div>
+      <p class="small muted" style="margin-bottom:8px">Processed locally in memory only. Never saved or uploaded. Strictly non-medical attention indicators.</p>
+      <div class="row-gap">
+        <button class="btn sm-btn" id="startDrvBtn">ENABLE DRIVER CAMERA</button>
+        <button class="btn sm-btn" id="stopDrvBtn">DISABLE DRIVER CAMERA</button>
+      </div>
+      <div id="drvSetMsg" class="small muted" style="margin-top:6px"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">SYSTEM, EMERGENCY &amp; HONESTY SETTINGS</div>
+      <label class="chk"><input type="checkbox" id="sim" checked> Simulated sensors (IMU / Radar / route GPS when no device GPS)</label>
+      <label class="chk"><input type="checkbox" id="heur" checked> Experimental road-hazard heuristics (pothole / crack / speed breaker)</label>
+      <label class="chk"><input type="checkbox" id="memAlerts" checked> Advance alerts for previously recorded road hazards</label>
+      <label class="chk"><input type="checkbox" id="testMode" checked> Emergency TEST MODE (prevents real 112 calls during demos)</label>
+      <label class="chk"><input type="checkbox" id="netAvail" checked> Network available (uncheck to test offline queueing)</label>
+      <label class="field" style="margin-top:8px">Optional authorized SMS / Webhook URL
+        <input id="webhookUrl" type="text" placeholder="https://your-authorized-gateway/sms">
+      </label>
+      <div class="row-gap" style="margin-top:8px">
+        <button class="btn sm-btn" id="toggleGpsOff">TOGGLE GPS UNAVAILABLE</button>
+        <button class="btn sm-btn" id="reloadModelBtn">RELOAD AI MODEL</button>
+      </div>
+      <div id="setMsg" class="small muted" style="margin-top:6px"></div>
+
+      <div class="card-title" style="margin-top:18px">MEASURED PERFORMANCE &amp; MODEL</div>
+      <div class="two-col" id="perfPanel"></div>
+    </section>
+  </div>
+</main>
+
+<!-- UNCERTAIN-EVENT VERIFICATION COUNTDOWN (AUTO-ESCALATES IF NO RESPONSE) -->
+<div id="verifyOverlay" class="verify-banner hidden">
+  <div>
+    <strong>POSSIBLE IMPACT DETECTED</strong>
+    <span>Press CANCEL if you are safe. Otherwise Emergency Mode starts automatically in <b id="verifySec">10</b>s.</span>
+  </div>
+  <button id="cancelVerifyBtn" class="btn accent">I AM SAFE &mdash; CANCEL</button>
+</div>
+
+<!-- FULL-SCREEN HIGH-STRESS EMERGENCY MODE OVERLAY -->
+<div id="emergencyOverlay" class="em-overlay hidden" role="alertdialog" aria-modal="true">
+  <div class="em-card">
+    <div class="em-kicker">CLEARLINE HUD &middot; EMERGENCY MODE</div>
+    <h2 class="em-headline" id="emHeadline">SEVERE ACCIDENT DETECTED</h2>
+    <div class="em-subtitle" id="emSubtitle">Possible severe collision detected.</div>
+    <div class="em-pill" id="emTestPill">TEST MODE &mdash; NO REAL 112 CALL PLACED</div>
+
+    <div class="em-info-grid">
+      <div class="em-info-box">
+        <div class="em-lbl">LOCATION</div>
+        <div class="em-big" id="emGpsStatus">Capturing...</div>
+        <div class="em-small" id="emGpsCoords">-</div>
+        <a id="emMapLink" class="em-map-link hidden" target="_blank" rel="noopener">Open Location on Map</a>
+      </div>
+      <div class="em-info-box">
+        <div class="em-lbl">EMERGENCY COMMUNICATION</div>
+        <div class="em-big" id="emCallStatus">Initiating</div>
+        <div class="em-small" id="emCallNote">-</div>
+        <a id="emTelLink" class="em-tel-link hidden" href="tel:112">Open Phone Dialer (112)</a>
+      </div>
+    </div>
+
+    <div class="em-contacts-box">
+      <div class="em-lbl">EMERGENCY CONTACTS</div>
+      <ul id="emNotifList"></ul>
+    </div>
+
+    <div class="em-instructions" id="emInstructions">
+      If you are safe and do not need help, press <b>END CALL</b>. If anyone is injured or cannot move, stay calm &mdash; emergency mode will <b>not</b> cancel automatically.
+    </div>
+
+    <button id="endCallBtn" class="em-end-btn">END CALL</button>
+    <div class="em-foot" id="emMeta">-</div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
