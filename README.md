@@ -165,4 +165,4 @@ Keep **Emergency TEST MODE** checked (enabled by default in **SETTINGS**) during
 ## 8. Team and Responsibilities
 - **SreeVaibavi** ([GitHub](https://github.com/SreeVaibavi)) — Project Creator, System Architecture, AI Detection & Risk Engine, Emergency Workflow, Multilingual Voice Alerts, UI/UX Design, and Hardware Roadmap for the **Road Safety Innovation Challenge & Hackathon 2027**.
 - **Suvanikhaa Sree M** -Project Creator, System Architecture, AI Detection & Risk Engine, Emergency Workflow, Multilingual Voice Alerts, UI/UX Design, and Hardware Roadmap for the **Road Safety Innovation Challenge & Hackathon 2027**.
-- **Kenny John H- Hardware Roadmap for the **Road Safety Innovation Challenge & Hackathon 2027& Idea&workflow.**
+- **Kenny John H- Hardware Roadmap for the Road Safety Innovation Challenge & Hackathon 2027& Idea&workflow.**
